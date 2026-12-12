@@ -1,0 +1,6 @@
+{
+  "name": "ScanForge",
+  "description": "AI-powered document scanner, PDF manager, OCR search, and cloud workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

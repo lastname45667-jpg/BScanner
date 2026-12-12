@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">ScanForge</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_import">Import</string>
+    <string name="search_hint">Search titles, tags, or OCR text…</string>
+    <string name="empty_vault_title">Your Document Vault is Ready</string>
+    <string name="empty_vault_subtitle">Capture crisp multi-page scans with auto edge detection, perspective warp, and adaptive filters.</string>
+    <string name="action_scan_document">Scan Document</string>
+    <string name="action_import_gallery">Import Photo</string>
+    <string name="action_mlkit_scan">ML Kit Scan</string>
+    <string name="camera_permission_title">Camera Access Needed</string>
+    <string name="camera_permission_rationale">ScanForge uses your camera to detect document edges in real time and capture high-resolution pages.</string>
+    <string name="action_grant_camera">Enable Camera</string>
+    <string name="crop_title">Perspective Crop</string>
+    <string name="enhance_title">Enhance &amp; Review</string>
+    <string name="viewer_title">Document Viewer</string>
+    <string name="filter_original">Original</string>
+    <string name="filter_magic_color">Magic Color</string>
+    <string name="filter_lighten">Lighten</string>
+    <string name="filter_grayscale">Grayscale</string>
+    <string name="filter_bw_adaptive">B&amp;W Sharp</string>
+</resources>

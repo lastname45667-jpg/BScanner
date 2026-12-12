@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="scans" path="scans/" />
+    <files-path name="signatures" path="signatures/" />
+    <cache-path name="temp_scans" path="temp_scans/" />
+    <cache-path name="exports" path="exports/" />
+    <cache-path name="mode_captures" path="mode_captures/" />
+</paths>

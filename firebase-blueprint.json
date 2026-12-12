@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "SyncedDocument": {
+      "title": "SyncedDocument",
+      "description": "Cloud-synced document metadata belonging to an authenticated ScanForge user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "localDocId": { "type": "integer", "description": "Local Room document primary key." },
+        "title": { "type": "string", "description": "Document title." },
+        "pageCount": { "type": "integer", "description": "Number of scanned pages." },
+        "folderName": { "type": "string", "description": "Optional folder label." },
+        "tags": { "type": "array", "description": "Bounded list of tag labels." },
+        "ocrPreview": { "type": "string", "description": "Extracted OCR text snippet." },
+        "totalSizeBytes": { "type": "integer", "description": "Total processed size in bytes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "localDocId", "title", "pageCount", "totalSizeBytes", "createdAt", "updatedAt"]
+    },
+    "SharedFolder": {
+      "title": "SharedFolder",
+      "description": "Collaborative document workspace folder with view/comment permissions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "name": { "type": "string", "description": "Shared folder name." },
+        "memberUids": { "type": "array", "description": "Bounded list of member UIDs." },
+        "memberEmails": { "type": "array", "description": "Bounded list of collaborator emails." },
+        "permission": { "type": "string", "enum": ["view", "comment"], "description": "Collaborator permission level." },
+        "documentCount": { "type": "integer", "description": "Count of shared entries." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["ownerId", "name", "memberUids", "permission", "documentCount", "createdAt", "updatedAt"]
+    },
+    "SharedFolderEntry": {
+      "title": "SharedFolderEntry",
+      "description": "Shared document note or collaborator comment inside a shared folder.",
+      "type": "object",
+      "properties": {
+        "folderId": { "type": "string", "description": "Parent shared folder ID." },
+        "authorId": { "type": "string", "description": "Author Firebase Auth UID." },
+        "authorName": { "type": "string", "description": "Author display label." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs from parent folder." },
+        "title": { "type": "string", "description": "Document or note title." },
+        "commentText": { "type": "string", "description": "Review comment or summary." },
+        "pageCount": { "type": "integer", "description": "Page count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["folderId", "authorId", "authorName", "memberUids", "title", "commentText", "pageCount", "createdAt", "updatedAt"]
+    },
+    "ShareLink": {
+      "title": "ShareLink",
+      "description": "Password-protected expiring share record for a scanned document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "documentTitle": { "type": "string", "description": "Shared document title." },
+        "summaryText": { "type": "string", "description": "Shared OCR or document summary." },
+        "passcodeHash": { "type": "string", "description": "SHA-256 hex digest of share passcode." },
+        "expiresAtEpochMs": { "type": "integer", "description": "Expiration timestamp in epoch ms." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["ownerId", "documentTitle", "summaryText", "passcodeHash", "expiresAtEpochMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/synced_documents/{docId}": {
+      "schema": { "$ref": "#/entities/SyncedDocument" },
+      "description": "Per-user synced document metadata."
+    },
+    "/shared_folders/{folderId}": {
+      "schema": { "$ref": "#/entities/SharedFolder" },
+      "description": "Collaborative shared folders."
+    },
+    "/shared_folders/{folderId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SharedFolderEntry" },
+      "description": "Shared entries and comments within a collaborative folder."
+    },
+    "/share_links/{linkId}": {
+      "schema": { "$ref": "#/entities/ShareLink" },
+      "description": "Password-protected expiring document share links."
+    }
+  }
+}

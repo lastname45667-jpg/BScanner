@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSyncedDocument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.localDocId is int && data.localDocId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 500 &&
+             data.totalSizeBytes is int && data.totalSizeBytes >= 0 &&
+             (!('folderName' in data) || (data.folderName is string && data.folderName.size() <= 80)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+             (!('ocrPreview' in data) || (data.ocrPreview is string && data.ocrPreview.size() <= 4000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedFolder(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             (!('memberEmails' in data) || (data.memberEmails is list && data.memberEmails.size() <= 20 && (data.memberEmails.size() == 0 || data.memberEmails[0] is string))) &&
+             data.permission is string && (data.permission == 'view' || data.permission == 'comment') &&
+             data.documentCount is int && data.documentCount >= 0 && data.documentCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedFolderEntry(data, folderId) {
+      return data.folderId is string && data.folderId == folderId &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.commentText is string && data.commentText.size() >= 1 && data.commentText.size() <= 1500 &&
+             data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShareLink(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 160 &&
+             data.summaryText is string && data.summaryText.size() >= 1 && data.summaryText.size() <= 4000 &&
+             data.passcodeHash is string && data.passcodeHash.size() == 64 &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User-scoped synced documents
+    match /users/{userId}/synced_documents/{docId} {
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow get: if isSignedIn() && isValidId(docId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'localDocId', 'title', 'pageCount', 'totalSizeBytes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'localDocId', 'title', 'pageCount', 'folderName', 'tags', 'ocrPreview', 'totalSizeBytes', 'createdAt', 'updatedAt']) &&
+                       isValidSyncedDocument(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSyncedDocument(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pageCount', 'folderName', 'tags', 'ocrPreview', 'totalSizeBytes', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    // 2. Collaborative shared folders
+    match /shared_folders/{folderId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(folderId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(folderId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['ownerId', 'name', 'memberUids', 'permission', 'documentCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'name', 'memberUids', 'memberEmails', 'permission', 'documentCount', 'createdAt', 'updatedAt']) &&
+                       isValidSharedFolder(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(folderId) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSharedFolder(incoming()) && (
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'memberUids', 'memberEmails', 'permission', 'documentCount', 'updatedAt'])) ||
+                         (request.auth.uid in existing().memberUids &&
+                          existing().permission == 'comment' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['documentCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(folderId) && existing().ownerId == request.auth.uid;
+
+      // Subcollection entries / comments
+      match /entries/{entryId} {
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow get: if isSignedIn() && isValidId(entryId) && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(folderId) &&
+                         isValidId(entryId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().keys().hasAll(['folderId', 'authorId', 'authorName', 'memberUids', 'title', 'commentText', 'pageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['folderId', 'authorId', 'authorName', 'memberUids', 'title', 'commentText', 'pageCount', 'createdAt', 'updatedAt']) &&
+                         isValidSharedFolderEntry(incoming(), folderId) &&
+                         exists(/databases/$(database)/documents/shared_folders/$(folderId)) &&
+                         (
+                           get(/databases/$(database)/documents/shared_folders/$(folderId)).data.ownerId == request.auth.uid ||
+                           (
+                             request.auth.uid in get(/databases/$(database)/documents/shared_folders/$(folderId)).data.memberUids &&
+                             get(/databases/$(database)/documents/shared_folders/$(folderId)).data.permission == 'comment'
+                           )
+                         ) &&
+                         incoming().memberUids == get(/databases/$(database)/documents/shared_folders/$(folderId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(folderId) &&
+                         isValidId(entryId) &&
+                         existing().authorId == request.auth.uid &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().folderId == existing().folderId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidSharedFolderEntry(incoming(), folderId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'commentText', 'pageCount', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(folderId) &&
+                         isValidId(entryId) &&
+                         (existing().authorId == request.auth.uid ||
+                          get(/databases/$(database)/documents/shared_folders/$(folderId)).data.ownerId == request.auth.uid);
+      }
+    }
+
+    // 3. Password-protected expiring share links
+    match /share_links/{linkId} {
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(linkId);
+
+      allow create: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'documentTitle', 'summaryText', 'passcodeHash', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'documentTitle', 'summaryText', 'passcodeHash', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                       isValidShareLink(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidShareLink(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['documentTitle', 'summaryText', 'passcodeHash', 'expiresAtEpochMs', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(linkId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
