@@ -18,6 +18,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install platform 36.1
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null
+          yes | sdkmanager "platforms;android-36.1" > /dev/null
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -29,7 +38,7 @@ jobs:
           chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
